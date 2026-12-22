@@ -5,7 +5,8 @@ RUN := uv run --no-sync
 ROUTING ?= data/processed/routing.jsonl
 TRAFFIC ?= data/processed/traffic.jsonl
 STRATEGIES := -c configs/strong_only.yaml -c configs/cheap_only.yaml -c configs/router.yaml -c configs/router_cache.yaml
-ROUTER_OPTS ?= --label-field needs_strong --positive true --epochs 1000 --learning-rate 1.0 --l2 0.01
+TRAIN_OPTS ?= --epochs 1000 --learning-rate 1.0 --l2 0.01
+ROUTER_OPTS ?= --label-field needs_strong --positive true $(TRAIN_OPTS)
 PORT ?= 18080
 CONFIG ?= configs/base.yaml
 
@@ -42,7 +43,7 @@ data:             ## fetch the MMLU + GSM8K slice (network) and normalize it
 	$(RUN) aigateway questions
 
 label:            ## grade cheap vs strong answers on the router split -> data/processed/routing.jsonl
-	$(RUN) aigateway label
+	$(RUN) aigateway label --out $(ROUTING)
 
 router:           ## train the classifier router on the judge labels, score it on held-out groups
 	$(RUN) gatewaykit router train $(ROUTING) $(ROUTER_OPTS)
@@ -52,7 +53,7 @@ threshold:        ## validation cost-quality curve of the router and the thresho
 	$(RUN) aigateway threshold --routing $(ROUTING)
 
 traffic:          ## replay traffic from the replay-split questions -> data/processed/traffic.jsonl
-	$(RUN) aigateway traffic
+	$(RUN) aigateway traffic --out $(TRAFFIC)
 
 eval:             ## replay TRAFFIC: always-strong, always-cheap, router, router + cache; cache-threshold sweep
 	$(RUN) gatewaykit replay $(TRAFFIC) $(STRATEGIES) --thresholds 0.8,0.85,0.9,0.95,0.98
@@ -67,8 +68,8 @@ eval-smoke:       ## offline pipeline on the committed 64-question sample (CI): 
 	$(RUN) gatewaykit replay runs/smoke/traffic.jsonl -c configs/strong_only.yaml -c configs/smoke.yaml --out-dir runs/smoke/replay
 
 curve:            ## router cost-quality curve on TRAFFIC (judge-label and difficulty-label routers) + SVG
-	$(RUN) gatewaykit router train $(ROUTING) --label-field difficulty --positive hard --epochs 1000 --learning-rate 1.0 --l2 0.01 --out runs/router/difficulty.json
-	$(RUN) aigateway curve --router "judge labels=runs/router/classifier.json" --router "difficulty labels=runs/router/difficulty.json"
+	$(RUN) gatewaykit router train $(ROUTING) --label-field difficulty --positive hard $(TRAIN_OPTS) --out runs/router/difficulty.json
+	$(RUN) aigateway curve --traffic $(TRAFFIC) --routing $(ROUTING) --router "judge labels=runs/router/classifier.json" --router "difficulty labels=runs/router/difficulty.json"
 
 chaos:            ## replay TRAFFIC through router + cache with the cheap, then the strong provider down
 	$(RUN) gatewaykit chaos $(TRAFFIC) -c configs/router_cache.yaml --down cheap --out-dir runs/chaos/cheap
