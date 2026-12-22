@@ -1,7 +1,7 @@
 [project]
 name = "ai-gateway-routing-caching"
 version = "0.1.0"
-description = "An OpenAI-compatible LLM gateway with a trained classifier router, fallback, semantic cache and per-team budgets, evaluated on replayed benchmark traffic."
+description = "An OpenAI-compatible LLM gateway with a trained router, fallback, semantic cache and per-team budgets."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
