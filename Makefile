@@ -7,6 +7,7 @@ TRAFFIC ?= data/processed/traffic.jsonl
 STRATEGIES := -c configs/strong_only.yaml -c configs/cheap_only.yaml -c configs/router.yaml -c configs/router_cache.yaml
 ROUTER_OPTS ?= --label-field needs_strong --positive true --epochs 1000 --learning-rate 1.0 --l2 0.01
 PORT ?= 18080
+CONFIG ?= configs/base.yaml
 
 .PHONY: setup hooks test lint format serve stages clean data label router threshold traffic eval limits eval-smoke curve chaos loadtest
 
@@ -28,7 +29,7 @@ format:
 	$(RUN) ruff format src tests scripts
 
 serve:            ## OpenAI-compatible API on 127.0.0.1:$(PORT)
-	$(RUN) gatewaykit serve -c configs/base.yaml --port $(PORT)
+	$(RUN) gatewaykit serve -c $(CONFIG) --port $(PORT)
 
 stages:
 	$(RUN) gatewaykit stages
