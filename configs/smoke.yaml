@@ -1,0 +1,9 @@
+extends: base.yaml
+name: smoke
+description: CI smoke run. router_cache with the router trained on the committed sample (`make eval-smoke`).
+router:
+  impl: classifier
+  path: runs/smoke/classifier.json
+  cheap: small
+  strong: large
+  threshold: 0.13  # from `aigateway threshold` on the sample model (39 labelled rows)

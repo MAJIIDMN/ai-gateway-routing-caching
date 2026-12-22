@@ -3,10 +3,12 @@ unexport PYTHONPATH
 # --no-sync: keep what `make setup` installed.
 RUN := uv run --no-sync
 ROUTING ?= data/processed/routing.jsonl
+TRAFFIC ?= data/processed/traffic.jsonl
+STRATEGIES := -c configs/strong_only.yaml -c configs/cheap_only.yaml -c configs/router.yaml -c configs/router_cache.yaml
 ROUTER_OPTS ?= --label-field needs_strong --positive true --epochs 1000 --learning-rate 1.0 --l2 0.01
 PORT ?= 18080
 
-.PHONY: setup hooks test lint format serve stages clean data label router threshold traffic
+.PHONY: setup hooks test lint format serve stages clean data label router threshold traffic eval limits eval-smoke
 
 setup:            ## project + gatewaykit (pinned tag) + dev tools
 	uv sync --frozen
@@ -50,3 +52,15 @@ threshold:        ## validation cost-quality curve of the router and the thresho
 
 traffic:          ## replay traffic from the replay-split questions -> data/processed/traffic.jsonl
 	$(RUN) aigateway traffic
+
+eval:             ## replay TRAFFIC: always-strong, always-cheap, router, router + cache; cache-threshold sweep
+	$(RUN) gatewaykit replay $(TRAFFIC) $(STRATEGIES) --thresholds 0.8,0.85,0.9,0.95,0.98
+
+limits:           ## replay TRAFFIC with tight budgets and rate limits vs none -> runs/limits/
+	$(RUN) gatewaykit replay $(TRAFFIC) -c configs/strong_only.yaml -c configs/limits_demo.yaml --thresholds "" --out-dir runs/limits
+
+eval-smoke:       ## offline pipeline on the committed 64-question sample (CI): label, train, replay
+	$(RUN) aigateway label --questions data/sample/questions.jsonl --out runs/smoke/routing.jsonl
+	$(RUN) gatewaykit router train runs/smoke/routing.jsonl $(ROUTER_OPTS) --out runs/smoke/classifier.json
+	$(RUN) aigateway traffic --questions data/sample/questions.jsonl --out runs/smoke/traffic.jsonl -n 400
+	$(RUN) gatewaykit replay runs/smoke/traffic.jsonl -c configs/strong_only.yaml -c configs/smoke.yaml --out-dir runs/smoke/replay

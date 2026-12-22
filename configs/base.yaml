@@ -45,7 +45,7 @@ limits:
   keys:
     - {tenant: team-a, key: demo-key-team-a, requests_per_min: 600, tokens_per_min: 400000}
     - {tenant: team-b, key: demo-key-team-b, requests_per_min: 600, tokens_per_min: 400000}
-    - {tenant: team-c, key: demo-key-team-c, requests_per_min: 120, budget_usd: 0.02}
+    - {tenant: team-c, key: demo-key-team-c, requests_per_min: 120, budget_usd: 1.0}
 
 pricing: configs/pricing.yaml
 usage: {impl: sqlite, path: runs/gateway/usage.sqlite}

@@ -1,0 +1,13 @@
+extends: base.yaml
+name: limits_demo
+description: >
+  Always-strong with tight limits, to show budgets and rate limits on the replay: team-c gets a
+  $0.02 budget (402 once spent) and team-b 60 requests per minute (429 when exceeded).
+router: {impl: static, model: large}
+cache: {exact: false, semantic: null}
+limits:
+  require_key: true
+  keys:
+    - {tenant: team-a, key: demo-key-team-a, requests_per_min: 600, tokens_per_min: 400000}
+    - {tenant: team-b, key: demo-key-team-b, requests_per_min: 60, tokens_per_min: 400000}
+    - {tenant: team-c, key: demo-key-team-c, requests_per_min: 120, budget_usd: 0.02}
