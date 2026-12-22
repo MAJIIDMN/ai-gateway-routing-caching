@@ -116,11 +116,11 @@ label in the request's metadata. It exists only as the upper bound on the curve.
 
 ## Quick start
 
-You need Python 3.11+, [uv](https://docs.astral.sh/uv/), make, and SSH access to the private
-gatewaykit repo (`uv sync` installs it from `git@github.com:MAJIIDMN/gatewaykit.git`).
+You need Python 3.11+, [uv](https://docs.astral.sh/uv/) and make. `uv sync` installs gatewaykit
+from its GitHub tag.
 
 ```bash
-git clone git@github.com:MAJIIDMN/ai-gateway-routing-caching.git
+git clone https://github.com/MAJIIDMN/ai-gateway-routing-caching.git
 cd ai-gateway-routing-caching
 make setup
 make test
@@ -289,9 +289,9 @@ make hooks
 Questions and bug reports go to the repository's GitHub issues; a pull request needs `make lint test`
 green and a test next to the existing ones in `tests/`.
 
-`make hooks` installs the pre-commit hooks. CI loads a read-only deploy key for gatewaykit, then
-runs `make lint`, `make test` and `make eval-smoke` on every push. A fix that belongs in every
-gateway goes to gatewaykit with its own tag, and this repo bumps the pin; this build added
+`make hooks` installs the pre-commit hooks. CI runs `make lint`, `make test` and `make eval-smoke`
+on every push. A fix that belongs in every gateway goes to gatewaykit with its own tag, and this
+repo bumps the pin; this build added
 `gatewaykit loadtest` and router training options (v0.1.1) and a faster sqlite usage log (v0.1.2).
 
 ## Limitations

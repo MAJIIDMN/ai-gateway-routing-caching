@@ -10,14 +10,9 @@ permissions:
 
 jobs:
   test:
-    # gatewaykit is private: the deploy key is a secret, and fork PRs get no secrets.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: webfactory/ssh-agent@v0.9.0
-        with:
-          ssh-private-key: ${{ secrets.GATEWAYKIT_DEPLOY_KEY }}
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.14.0"
