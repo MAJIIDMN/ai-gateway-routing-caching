@@ -55,7 +55,23 @@ class Upstream:
         return httpx.Response(200, json=completion(self.text, body["model"]))
 
 
-def gateway(ollama: Upstream, openai: Upstream) -> Gateway:
+def anthropic_upstream(seen: list):
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request, json.loads(request.content)))
+        return httpx.Response(
+            200,
+            json={
+                "type": "message",
+                "content": [{"type": "text", "text": "Paris"}],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 9, "output_tokens": 1},
+            },
+        )
+
+    return handler
+
+
+def gateway(ollama: Upstream, openai: Upstream, anthropic_seen: list | None = None) -> Gateway:
     cfg = load_config(
         "configs/real.yaml",
         {
@@ -67,6 +83,11 @@ def gateway(ollama: Upstream, openai: Upstream) -> Gateway:
     deps = {
         "ollama": {"transport": httpx.MockTransport(ollama)},
         "openai": {"transport": httpx.MockTransport(openai)},
+        "anthropic": {
+            "transport": httpx.MockTransport(
+                anthropic_upstream([] if anthropic_seen is None else anthropic_seen)
+            )
+        },
     }
     return Gateway(cfg, provider_deps=deps)
 
@@ -102,6 +123,19 @@ def test_ollama_down_falls_back_to_openai_with_the_bearer_key():
     assert body["model"] == "gpt-4o-mini"
     assert result.record.fallback_used and result.record.provider == "openai"
     assert result.record.extra.get("unpriced") is True  # no invented prices for real models
+
+
+def test_strong_tier_falls_back_from_openai_to_anthropic_messages():
+    seen = []
+    result = ask(gateway(Upstream("never"), Upstream(status=503), seen), model="large")
+    request, body = seen[0]
+    assert str(request.url) == "https://api.anthropic.com/v1/messages"
+    assert request.headers["x-api-key"] == "ak-test"
+    assert body["model"] == "claude-sonnet-5-6"
+    assert body["messages"] == [{"role": "user", "content": "Which letter?"}]
+    assert result.response.text == "Paris"
+    assert (result.record.provider, result.record.prompt_tokens) == ("anthropic", 9)
+    assert result.record.fallback_used
 
 
 def test_strong_tier_streams_openai_sse_through_the_gateway():
