@@ -11,27 +11,27 @@ import csv
 from pathlib import Path
 from typing import Any
 
-from gatewaykit.classifier import LogisticModel, line_text, split_by_group
+from gatewaykit.classifier import LogisticModel
 from gatewaykit.config import load_config
 from gatewaykit.replay import replay, summarize
 
-from aigateway.thresholds import quantile_thresholds
+from aigateway.thresholds import held_out_scores, quantile_thresholds
 
 NO_CACHE = {"cache": {"exact": False, "semantic": None}}
 SERIES_COLORS = ("#257de0", "#f47230")  # categorical slots 1 and 2 of the default palette
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 
 
-def _point(config: str, traffic: list[dict[str, Any]], overrides: dict[str, Any]) -> dict:
+def point(config: str, traffic: list[dict[str, Any]], overrides: dict[str, Any]) -> dict:
+    """Cost, quality and strong share of one config on `traffic`, cache off."""
     cfg = load_config(config, {**NO_CACHE, **overrides})
     s = summarize(replay(cfg, traffic)[0], {"large"})
     return {"cost_usd": s["cost_usd"], "quality": s["quality"], "strong_share": s["strong_share"]}
 
 
 def model_thresholds(model_path: str, routing: list[dict[str, Any]], points: int) -> list[float]:
-    model = LogisticModel.load(model_path)
-    _, held_out = split_by_group(routing, model.meta["test_share"], model.meta["seed"])
-    return quantile_thresholds([model.probability(line_text(r)) for r in held_out], points)
+    scores = held_out_scores(LogisticModel.load(model_path), routing)
+    return quantile_thresholds([p for p, _ in scores], points)
 
 
 def build_curve(
@@ -44,28 +44,36 @@ def build_curve(
     """One row per (series, threshold); cost is relative to the always-strong row."""
     rows = []
     for name, model in (("always-strong", "large"), ("always-cheap", "small")):
-        rows.append({"series": name, "threshold": None, **_point(config, traffic, _static(model))})
+        rows.append({"series": name, "threshold": None, **point(config, traffic, _static(model))})
     oracle = {"router": {"impl": "oracle_label", "cheap": "small", "strong": "large"}}
     rows.append(
         {
             "series": "oracle (difficulty label)",
             "threshold": None,
-            **_point(config, traffic, oracle),
+            **point(config, traffic, oracle),
         }
     )
     for name, path in routers.items():
         for t in model_thresholds(path, routing, points):
             router = {"impl": "classifier", "path": path, "cheap": "small", "strong": "large"}
-            router["threshold"] = min(max(t, 1e-9), 1 - 1e-9)
+            router["threshold"] = min(max(t, 1e-9), 1 - 1e-9)  # the config needs 0 < t < 1
+            overrides = {"router": router}
             rows.append(
-                {"series": name, "threshold": t, **_point(config, traffic, {"router": router})}
+                {
+                    "series": name,
+                    "threshold": router["threshold"],
+                    **point(config, traffic, overrides),
+                }
             )
-    strong_cost = rows[0]["cost_usd"]
-    strong_quality = rows[0]["quality"]
+    strong = strong_row(rows)
     for row in rows:
-        row["cost_vs_strong"] = row["cost_usd"] / strong_cost
-        row["quality_vs_strong"] = row["quality"] / strong_quality
+        row["cost_vs_strong"] = row["cost_usd"] / strong["cost_usd"]
+        row["quality_vs_strong"] = row["quality"] / strong["quality"]
     return rows
+
+
+def strong_row(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    return next(r for r in rows if r["series"] == "always-strong")
 
 
 def _static(model: str) -> dict[str, Any]:

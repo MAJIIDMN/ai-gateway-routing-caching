@@ -12,7 +12,12 @@ from gatewaykit.classifier import LogisticModel, line_text, split_by_group
 
 
 def quantile_thresholds(scores: list[float], points: int = 21) -> list[float]:
-    """Thresholds that send 100%, 95%, ..., 0% of `scores` to strong (probabilities bunch up)."""
+    """`points` thresholds from all of `scores` to none going to strong, evenly by share.
+
+    Quantiles rather than a fixed grid, because the classifier's probabilities bunch up.
+    """
+    if not scores:
+        raise ValueError("no scores to take thresholds from")
     ordered = sorted(scores)
     n = len(ordered)
     out = []
@@ -22,16 +27,24 @@ def quantile_thresholds(scores: list[float], points: int = 21) -> list[float]:
     return sorted(set(out))
 
 
+def held_out_scores(
+    model: LogisticModel, routing: list[dict[str, Any]]
+) -> list[tuple[float, dict[str, Any]]]:
+    """(P(strong), row) for the rows `router train` held out, rebuilt from the model's meta."""
+    _, held_out = split_by_group(routing, model.meta["test_share"], model.meta["seed"])
+    if not held_out:
+        raise ValueError("the model's split leaves no held-out rows")
+    return [(model.probability(line_text(r)), r) for r in held_out]
+
+
 def validation_curve(
     model: LogisticModel,
     routing: list[dict[str, Any]],
     thresholds: list[float] | None = None,
 ) -> list[dict[str, float]]:
     """Strong share and quality per threshold on the split `router train` held out."""
-    _, held_out = split_by_group(routing, model.meta["test_share"], model.meta["seed"])
-    if not held_out:
-        raise ValueError("the model's split leaves no held-out rows")
-    scored = [(model.probability(line_text(r)), r) for r in held_out]
+    scored = held_out_scores(model, routing)
+    held_out = [r for _, r in scored]
     if thresholds is None:
         thresholds = quantile_thresholds([p for p, _ in scored])
     strong_quality = sum(r["strong_correct"] for r in held_out) / len(held_out)

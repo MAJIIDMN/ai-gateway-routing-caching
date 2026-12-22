@@ -160,15 +160,15 @@ def curve(
     from aigateway import curve as c
     from aigateway.data import load_jsonl
 
-    routers = dict(item.split("=", 1) for item in (router or []))
-    if not routers:
-        raise typer.BadParameter("pass at least one --router name=path")
+    if not router or any("=" not in item for item in router):
+        raise typer.BadParameter("pass --router name=path, at least once")
+    routers = dict(item.split("=", 1) for item in router)
     traffic = load_jsonl(traffic_path)
     rows = c.build_curve(traffic, load_jsonl(routing_path), routers, points=points)
     chosen = None
     if deployed is not None:
-        p = c._point(str(deployed), traffic, {})
-        strong = rows[0]
+        p = c.point(str(deployed), traffic, {})
+        strong = c.strong_row(rows)
         chosen = {
             "cost_vs_strong": p["cost_usd"] / strong["cost_usd"],
             "quality_vs_strong": p["quality"] / strong["quality"],

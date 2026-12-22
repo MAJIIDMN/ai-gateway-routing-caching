@@ -24,3 +24,13 @@ def test_curve_runs_from_cheap_to_strong_and_writes_an_svg(tmp_path):
     assert image.startswith("<svg") and "judge" in image and "always-cheap" in image
     curve.write_csv(rows, tmp_path / "c.csv")
     assert (tmp_path / "c.csv").read_text().startswith("series,threshold")
+
+
+def test_curve_command_rejects_a_router_without_a_path():
+    from typer.testing import CliRunner
+
+    from aigateway.cli import app
+
+    result = CliRunner().invoke(app, ["curve", "--router", "judge"])
+    assert result.exit_code != 0
+    assert "name=path" in result.output
