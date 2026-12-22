@@ -1,0 +1,8 @@
+extends: base.yaml
+name: loadtest
+description: >
+  Gateway overhead over HTTP. The fakes answer instantly, so request latency is the gateway's own
+  work: auth, limits, cache lookup, routing, accounting and the sqlite usage write. Limits are off so
+  the load is not throttled; every prompt is unique, so the cache always misses.
+limits: {require_key: false, keys: []}
+usage: {impl: sqlite, path: runs/loadtest/usage.sqlite}

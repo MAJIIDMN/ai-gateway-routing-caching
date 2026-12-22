@@ -8,7 +8,7 @@ STRATEGIES := -c configs/strong_only.yaml -c configs/cheap_only.yaml -c configs/
 ROUTER_OPTS ?= --label-field needs_strong --positive true --epochs 1000 --learning-rate 1.0 --l2 0.01
 PORT ?= 18080
 
-.PHONY: setup hooks test lint format serve stages clean data label router threshold traffic eval limits eval-smoke curve chaos
+.PHONY: setup hooks test lint format serve stages clean data label router threshold traffic eval limits eval-smoke curve chaos loadtest
 
 setup:            ## project + gatewaykit (pinned tag) + dev tools
 	uv sync --frozen
@@ -72,3 +72,8 @@ curve:            ## router cost-quality curve on TRAFFIC (judge-label and diffi
 chaos:            ## replay TRAFFIC through router + cache with the cheap, then the strong provider down
 	$(RUN) gatewaykit chaos $(TRAFFIC) -c configs/router_cache.yaml --down cheap --out-dir runs/chaos/cheap
 	$(RUN) gatewaykit chaos $(TRAFFIC) -c configs/router_cache.yaml --down strong --out-dir runs/chaos/strong
+
+loadtest:         ## HTTP overhead p95: zero-latency fakes on 127.0.0.1:18433, 500 requests at 1 and 10 in flight
+	rm -f runs/loadtest/usage.sqlite
+	timeout 300 $(RUN) gatewaykit loadtest -c configs/loadtest.yaml --port 18433 -n 500 --concurrency 1 --out runs/loadtest/c1.json
+	timeout 300 $(RUN) gatewaykit loadtest -c configs/loadtest.yaml --port 18433 -n 500 --concurrency 10 --out runs/loadtest/c10.json
