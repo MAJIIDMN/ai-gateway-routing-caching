@@ -30,3 +30,13 @@ def test_oracle_router_sends_hard_labels_to_the_strong_model():
     gateway = _gateway(router={"impl": "oracle_label", "cheap": "small", "strong": "large"})
     assert _ask(gateway, "Q1", expected="A", difficulty="hard").record.model == "large"
     assert _ask(gateway, "Q2", expected="A", difficulty="easy").record.model == "small"
+
+
+def test_configs_that_use_the_trained_router_share_one_threshold():
+    import yaml
+
+    def threshold(path):
+        return yaml.safe_load(open(path))["router"]["threshold"]
+
+    paths = ["configs/router.yaml", "configs/router_cache.yaml", "configs/real.yaml"]
+    assert len({threshold(p) for p in paths}) == 1, "copy the `make threshold` value to all three"
