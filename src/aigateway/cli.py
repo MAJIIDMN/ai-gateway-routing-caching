@@ -105,3 +105,29 @@ def threshold(
         f"threshold {best['threshold']:.4f}: {best['strong_share']:.1%} to strong, "
         f"{best['quality_vs_strong']:.1%} of always-strong quality (target {target:.0%})"
     )
+
+
+@app.command()
+def traffic(
+    questions_path: Annotated[Path, typer.Option("--questions", help="Questions JSONL.")] = Path(
+        "data/processed/questions.jsonl"
+    ),
+    out: Annotated[Path, typer.Option(help="Traffic JSONL.")] = Path(
+        "data/processed/traffic.jsonl"
+    ),
+    n: Annotated[int, typer.Option("-n", help="Requests.")] = 5000,
+    seed: Annotated[int, typer.Option(help="Seed.")] = 7,
+) -> None:
+    """Build replay traffic from the replay-split questions."""
+    from aigateway.data import load_jsonl, write_jsonl
+    from aigateway.traffic import build_traffic
+
+    lines = build_traffic(load_jsonl(questions_path), n=n, seed=seed)
+    write_jsonl(lines, out)
+    unique = len({line["group"] for line in lines})
+    paraphrased = sum(line["variant"] > 0 for line in lines)
+    hard = sum(line["difficulty"] == "hard" for line in lines)
+    typer.echo(
+        f"wrote {out}: {len(lines)} requests, {unique} distinct questions, "
+        f"{paraphrased} paraphrased, {hard} hard, {lines[-1]['t']:.0f} s of traffic"
+    )

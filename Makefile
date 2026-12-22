@@ -6,7 +6,7 @@ ROUTING ?= data/processed/routing.jsonl
 ROUTER_OPTS ?= --label-field needs_strong --positive true --epochs 1000 --learning-rate 1.0 --l2 0.01
 PORT ?= 18080
 
-.PHONY: setup hooks test lint format serve stages clean data label router threshold
+.PHONY: setup hooks test lint format serve stages clean data label router threshold traffic
 
 setup:            ## project + gatewaykit (pinned tag) + dev tools
 	uv sync --frozen
@@ -47,3 +47,6 @@ router:           ## train the classifier router on the judge labels, score it o
 
 threshold:        ## validation cost-quality curve of the router and the threshold for 97% quality
 	$(RUN) aigateway threshold --routing $(ROUTING)
+
+traffic:          ## replay traffic from the replay-split questions -> data/processed/traffic.jsonl
+	$(RUN) aigateway traffic
