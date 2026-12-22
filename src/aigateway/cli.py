@@ -33,7 +33,9 @@ def questions(
         "data/processed/questions.jsonl"
     ),
     seed: Annotated[int, typer.Option(help="Seed of the router/replay split.")] = 0,
-    replay_share: Annotated[float, typer.Option(help="Share of questions held out for replay.")] = 0.4,
+    replay_share: Annotated[
+        float, typer.Option(help="Share of questions held out for replay.")
+    ] = 0.4,
 ) -> None:
     """Normalize raw rows into questions with a gold answer, difficulty and split."""
     from aigateway.data import build_questions, write_jsonl
