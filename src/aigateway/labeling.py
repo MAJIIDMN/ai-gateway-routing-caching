@@ -19,16 +19,29 @@ from gatewaykit.gateway import Gateway
 
 from aigateway.prompts import messages
 
-_LETTER = re.compile(r"(?:^|answer is|answer:|\()\s*\(?([A-D])\b|^\s*([A-D])[.)]?\s*$", re.I)
-_NUMBER = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
+_EXPLICIT_LETTER = re.compile(r"\b(?:answer|option|choice)(?:\s+is)?\s*:?\s*\(?([A-Da-d])\b", re.I)
+_ONLY_LETTER = re.compile(r"^\(?([A-Da-d])[.)]?$")
+_LEADING_LETTER = re.compile(r"^\(?([A-D])[.)]\s")  # "B. Indian", not "A good question"
+_KEYWORD = re.compile(r"\b(?:answer|total|result)\b|####", re.I)
+_NUMBER = re.compile(r"(?<![\w)])-?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?")
 
 
 def _letter(text: str) -> str | None:
-    m = _LETTER.search(text.strip())
-    return (m.group(1) or m.group(2)).upper() if m else None
+    text = text.replace("*", "").strip()
+    explicit = _EXPLICIT_LETTER.findall(text)
+    if explicit:
+        return explicit[-1].upper()
+    m = _ONLY_LETTER.match(text) or _LEADING_LETTER.match(text)
+    return m.group(1).upper() if m else None
 
 
 def _number(text: str) -> float | None:
+    """The first number after the last "answer", "total", "result" or "####"; else the last one."""
+    keywords = list(_KEYWORD.finditer(text))
+    if keywords:
+        after = _NUMBER.findall(text[keywords[-1].end() :])
+        if after:
+            return float(after[0].replace(",", ""))
     found = _NUMBER.findall(text)
     return float(found[-1].replace(",", "")) if found else None
 
