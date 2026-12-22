@@ -1,0 +1,51 @@
+name: base
+description: >
+  Three offline fake providers simulate a cheap, a strong and a backup model. Each answers the gold
+  label with a fixed chance per difficulty (see `solve_rate`), so quality depends on routing hard
+  prompts to the strong model. Every model falls back to the backup provider.
+
+plugins: [aigateway.stages]
+
+providers:
+  cheap: {impl: fake, mode: oracle, solve_rate: {easy: 0.85, hard: 0.35}, seed: 11}
+  strong: {impl: fake, mode: oracle, solve_rate: {easy: 0.95, hard: 0.85}, seed: 12}
+  backup: {impl: fake, mode: oracle, solve_rate: {easy: 0.80, hard: 0.55}, seed: 13}
+
+models:
+  small:
+    targets:
+      - {provider: cheap, model: cheap-mini}
+      - {provider: backup, model: backup-medium}
+  large:
+    targets:
+      - {provider: strong, model: strong-pro}
+      - {provider: backup, model: backup-medium}
+
+router_alias: auto
+router:
+  impl: rules
+  cheap: small
+  strong: large
+  max_cheap_chars: 400
+  strong_keywords: [prove, explain, why, compare, derive, calculate, total, remaining]
+
+resilience:
+  max_retries: 2
+  backoff_base_s: 0.05
+  backoff_max_s: 1.0
+  timeout_s: 10
+  breaker: {failure_threshold: 5, recovery_s: 30}
+
+cache:
+  exact: true
+  semantic: {threshold: 0.9}
+
+limits:
+  require_key: true
+  keys:
+    - {tenant: team-a, key: demo-key-team-a, requests_per_min: 600, tokens_per_min: 400000}
+    - {tenant: team-b, key: demo-key-team-b, requests_per_min: 600, tokens_per_min: 400000}
+    - {tenant: team-c, key: demo-key-team-c, requests_per_min: 120, budget_usd: 0.02}
+
+pricing: configs/pricing.yaml
+usage: {impl: sqlite, path: runs/gateway/usage.sqlite}

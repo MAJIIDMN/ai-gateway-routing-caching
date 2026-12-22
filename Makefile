@@ -1,0 +1,33 @@
+# Keep system-wide PYTHONPATH entries (e.g. ROS) out of the project venv.
+unexport PYTHONPATH
+# --no-sync: keep what `make setup` installed.
+RUN := uv run --no-sync
+PORT ?= 18080
+
+.PHONY: setup hooks test lint format serve stages clean
+
+setup:            ## project + gatewaykit (pinned tag) + dev tools
+	uv sync --frozen
+
+hooks:
+	$(RUN) pre-commit install
+
+test:
+	$(RUN) pytest
+
+lint:
+	$(RUN) ruff check src tests scripts
+	$(RUN) ruff format --check src tests scripts
+
+format:
+	$(RUN) ruff check --fix src tests scripts
+	$(RUN) ruff format src tests scripts
+
+serve:            ## OpenAI-compatible API on 127.0.0.1:$(PORT)
+	$(RUN) gatewaykit serve -c configs/base.yaml --port $(PORT)
+
+stages:
+	$(RUN) gatewaykit stages
+
+clean:            ## remove run outputs and processed data
+	rm -rf runs data/processed

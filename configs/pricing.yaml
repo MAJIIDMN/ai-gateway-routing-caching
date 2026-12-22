@@ -1,0 +1,9 @@
+# Illustrative prices for the simulated models, in USD per million tokens. The ratios follow the
+# public list prices of a small model vs a frontier model; they are not any vendor's quote.
+# For real providers copy the current numbers from their pricing pages and update as_of.
+as_of: "2026-12-22"
+currency: USD
+models:
+  cheap-mini: {input_per_mtok: 0.15, output_per_mtok: 0.60}
+  backup-medium: {input_per_mtok: 0.60, output_per_mtok: 2.40}
+  strong-pro: {input_per_mtok: 2.50, output_per_mtok: 10.00}
