@@ -1,0 +1,50 @@
+name: real
+description: >
+  Real upstreams: a local Ollama model as the cheap tier, OpenAI as the strong tier, Anthropic as
+  the strong tier's fallback. Keys come from environment variables (see .env.example). Not run in
+  this repo: results with real models are TBD. Train the router first with `make router`.
+
+plugins: [aigateway.stages]
+
+providers:
+  ollama: {impl: openai_compat, base_url: "http://localhost:11434/v1", timeout_s: 120}
+  openai: {impl: openai_compat, base_url: "https://api.openai.com/v1", api_key_env: OPENAI_API_KEY}
+  anthropic: {impl: anthropic, api_key_env: ANTHROPIC_API_KEY}
+
+models:
+  small:
+    targets:
+      - {provider: ollama, model: "llama3.2:3b"}
+      - {provider: openai, model: gpt-4o-mini}
+  large:
+    targets:
+      - {provider: openai, model: gpt-4o}
+      - {provider: anthropic, model: claude-sonnet-5-6}
+
+router_alias: auto
+router:
+  impl: classifier
+  path: runs/router/classifier.json
+  cheap: small
+  strong: large
+  threshold: 0.3237
+
+resilience:
+  max_retries: 2
+  backoff_base_s: 0.2
+  backoff_max_s: 4.0
+  timeout_s: 60
+  breaker: {failure_threshold: 5, recovery_s: 30}
+
+cache:
+  exact: true
+  semantic: {threshold: 0.9}
+
+limits:
+  require_key: true
+  keys:
+    - {tenant: team-a, key_env: GATEWAY_KEY_TEAM_A, requests_per_min: 120, budget_usd: 20}
+    - {tenant: team-b, key_env: GATEWAY_KEY_TEAM_B, requests_per_min: 120, budget_usd: 20}
+
+pricing: configs/pricing_real.yaml
+usage: {impl: sqlite, path: runs/real/usage.sqlite}

@@ -1,0 +1,8 @@
+# Prices for the real upstreams in configs/real.yaml, in USD per million tokens.
+# Deliberately empty: copy the current numbers from each vendor's pricing page and set as_of.
+# Until then gatewaykit records cost 0 with `extra.unpriced = true`; it never guesses a price.
+# The local Ollama model costs nothing per token; list it with zero prices if you want it explicit.
+as_of: "unset"
+currency: USD
+models:
+  llama3.2:3b: {input_per_mtok: 0.0, output_per_mtok: 0.0}
