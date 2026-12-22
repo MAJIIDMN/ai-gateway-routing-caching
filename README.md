@@ -37,14 +37,14 @@ every response.
 
 All numbers come from `make eval`, `make curve`, `make chaos`, `make limits` and `make loadtest`
 after a full rebuild from scratch (`make data` onwards). Replay: 5,000 requests over 648 held-out
-questions (55% hard), 1,530 of them paraphrased, three tenants, 988 s of simulated traffic.
+questions (55% of requests hard), 1,530 paraphrased, three tenants, 988 s of simulated traffic.
 
 | Strategy | Cost | Quality proxy (vs always-strong) | Gateway overhead p95, in process | Cache hits |
 |---|---|---|---|---|
-| Always strong model | $0.9634 (100%) | 95.1% (100%) | 0.06 ms | – |
-| Always cheap model | $0.0625 (6.5%) | 56.1% (59.1%) | 0.05 ms | – |
-| Router | $0.8030 (83.4%) | 91.8% (96.6%) | 0.85 ms | – |
-| Router + semantic cache | $0.1953 (20.3%) | 92.6% (97.4%) | 2.69 ms | 3,846 (76.9%), 2 false |
+| Always strong model | $0.9634 (100%) | 95.1% (100%) | 0.08 ms | – |
+| Always cheap model | $0.0625 (6.5%) | 56.1% (59.1%) | 0.09 ms | – |
+| Router | $0.8030 (83.4%) | 91.8% (96.6%) | 0.88 ms | – |
+| Router + semantic cache | $0.1953 (20.3%) | 92.6% (97.4%) | 2.54 ms | 3,846 (76.9%), 5 false |
 
 Upstream latency is not in the table: the fakes answer instantly, so real model latency is TBD.
 The router sends 79.4% of upstream calls to the strong model.
@@ -57,24 +57,25 @@ The router sends 79.4% of upstream calls to the strong model.
 
 | Other metric | Result | Command |
 |---|---|---|
-| Cache false-hit rate by threshold | 0.4% at 0.80, 0.1% at 0.85 and 0.90, 0.0% at 0.95 and 0.98 | `make eval` |
-| Gateway overhead p95 over HTTP | 2.12 ms one request at a time; 31.6 and 76.2 ms with 10 in flight (two runs) | `make loadtest` |
+| Cache false hits among semantic hits | 1.0% at 0.80, 0.5% at 0.85, 0.3% at 0.90, 0.0% at 0.95 and 0.98 | `make eval` |
+| Gateway overhead p95 over HTTP | 2.08 and 2.03 ms one request at a time; 28.7 and 32.8 ms with 10 in flight (two runs) | `make loadtest` |
 | Limits on the same traffic | 394 requests rejected with 402 (team-c budget $0.02), 1,151 with 429 (team-b at 60 req/min) | `make limits` |
-| Router on its validation split | keeps 97.2% of always-strong quality while sending 80.0% to strong | `make threshold` |
+| Router on its validation split | keeps 97.2% of always-strong quality while sending 80.0% to strong; at the default cut-off 0.5 it sends nothing to strong (70.2% accuracy) | `make router`, `make threshold` |
 
 What the numbers say:
 
 - **The cache does most of the saving.** Zipf-shaped traffic repeats popular questions, and the
-  cache answers 76.9% of requests for free. At threshold 0.9 it returned 2 wrong answers out of
-  3,846 hits.
+  cache answers 76.9% of requests for free. At threshold 0.9, 5 of its 1,445 semantic hits were
+  served from a different question (a false hit counts even when the answer letter happens to
+  match).
 - **The router saves 16.6% at 96.6% of strong quality.** It is trained on noisy labels (below),
   so to keep 97% of quality it still sends about four in five requests to the strong model. An
   oracle that routes on the difficulty label itself costs 62.5% for 91.6% of quality; the cheap
   model is weak even on easy questions here (83.7% vs 95.4%), which caps what routing can save.
 - **A router trained on the difficulty labels** traces nearly the same curve: label noise, not the
   label choice, is the limit.
-- The overhead at 10 in flight is queueing on one uvicorn worker on a shared 2-vCPU VPS, which is
-  why two runs differ by more than 2x.
+- The overhead at 10 in flight is mostly queueing on one uvicorn worker on a shared 2-vCPU VPS,
+  and it moves between runs on that machine.
 
 The curve table is in `runs/curve/curve.md` after `make curve`; the plot above is that run.
 
@@ -126,7 +127,7 @@ make test
 ```
 
 ```text
-32 passed in 2.18s
+37 passed in 4.03s
 ```
 
 Run the whole pipeline on the 64 committed sample questions, offline, in a few seconds:
@@ -139,7 +140,7 @@ make eval-smoke
 | config | answered | limited (402/429) | cost | cost vs first | quality proxy | cache hits | sent to strong | overhead p95 ms |
 |---|---|---|---|---|---|---|---|---|
 | strong_only | 400/400 | 0 | $0.041598 | +0.0% | 91.0% | 0 (0 false) | 100.0% | 0.06 |
-| smoke | 400/400 | 0 | $0.005296 | -87.3% | 58.2% | 303 (0 false) | 46.4% | 1.27 |
+| smoke | 400/400 | 0 | $0.005296 | -87.3% | 58.2% | 303 (0 false) | 46.4% | 1.13 |
 ```
 
 That is a smoke test of the mechanics on 39 training questions, not a result.
@@ -305,7 +306,12 @@ gateway goes to gatewaykit with its own tag, and this repo bumps the pin; this b
 - The hashing embedder in the semantic cache is lexical. It catches the paraphrase wrappers used
   here but would miss rewordings with different words.
 - Popular questions dominate the quality proxy, since Zipf traffic repeats them many times.
-- Rate limits, the exact cache and the in-memory vector store are per process.
+- The guideline's stack names Redis or Qdrant for the cache and Postgres for the log. This build
+  uses gatewaykit's in-memory vector store and a SQLite log, so rate limits, the exact cache and
+  the semantic cache are per process. gatewaykit ships `redis` and `postgres` extras for both;
+  they are not wired or measured here.
+- `configs/base.yaml` holds plaintext demo gateway keys (`demo-key-team-*`) for the offline demo;
+  `configs/real.yaml` reads every key from the environment.
 - Not built (stretch items): a LiteLLM or Envoy AI Gateway comparison, PII masking turned on
   (gatewaykit has a `regex` redactor), a per-team cost dashboard, Locust load tests.
 
