@@ -46,3 +46,31 @@ def questions(
     for key in sorted(counts):
         typer.echo(f"  {' / '.join(key):<28} {counts[key]}")
     typer.echo(f"wrote {out} ({len(rows)} questions)")
+
+
+@app.command()
+def label(
+    questions_path: Annotated[Path, typer.Option("--questions", help="Questions JSONL.")] = Path(
+        "data/processed/questions.jsonl"
+    ),
+    config: Annotated[Path, typer.Option("--config", "-c", help="Gateway config.")] = Path(
+        "configs/base.yaml"
+    ),
+    out: Annotated[Path, typer.Option(help="Labelled routing set JSONL.")] = Path(
+        "data/processed/routing.jsonl"
+    ),
+) -> None:
+    """Answer each router-split question with the cheap and strong model; label needs_strong."""
+    from aigateway import labeling
+    from aigateway.data import load_jsonl, write_jsonl
+
+    rows = labeling.label(load_jsonl(questions_path), str(config))
+    write_jsonl(rows, out)
+    typer.echo("| difficulty | n | cheap accuracy | strong accuracy | needs_strong |")
+    typer.echo("|---|---|---|---|---|")
+    for difficulty, s in labeling.stats(rows).items():
+        typer.echo(
+            f"| {difficulty} | {s['n']} | {s['cheap_accuracy']:.1%} | "
+            f"{s['strong_accuracy']:.1%} | {s['needs_strong_share']:.1%} |"
+        )
+    typer.echo(f"wrote {out} ({len(rows)} router-split questions)")
