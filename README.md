@@ -8,7 +8,7 @@ An OpenAI-compatible LLM gateway with a trained router, fallback, semantic cache
 
 [Results](#results) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Reproduce](#reproduce-the-results) · [Serve it](#serve-it) · [Configuration](#configuration) · [Data](#data) · [Limitations](#limitations)
 
-Built on [gatewaykit](https://github.com/MAJIIDMN/gatewaykit) `v0.1.2`, installed as a tagged
+Built on [gatewaykit](https://github.com/MAJIIDMN/gatewaykit) `v0.1.3`, installed as a tagged
 dependency. This repo holds only the project's own parts: the routing data, judge labels, replay
 traffic, router training and threshold choice, the cost-quality curve and the configs.
 
