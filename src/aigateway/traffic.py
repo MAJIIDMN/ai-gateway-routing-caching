@@ -1,8 +1,8 @@
 """Replay traffic from held-out questions, in gatewaykit's traffic format.
 
 Popularity follows a Zipf law so some questions repeat (the cache's work), part of the repeats use a
-paraphrased wrapper (the semantic cache's work), and three tenants share the stream with one of them
-on a small budget. Only `replay`-split questions are used, so the router never saw these prompts.
+paraphrased wrapper (the semantic cache's work), and three tenants share the stream (team-c at a tenth
+of the traffic). Only `replay`-split questions are used, so the router never saw these prompts.
 """
 
 from __future__ import annotations
