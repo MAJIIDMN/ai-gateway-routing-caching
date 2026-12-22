@@ -131,3 +131,59 @@ def traffic(
         f"wrote {out}: {len(lines)} requests, {unique} distinct questions, "
         f"{paraphrased} paraphrased, {hard} hard, {lines[-1]['t']:.0f} s of traffic"
     )
+
+
+@app.command()
+def curve(
+    traffic_path: Annotated[Path, typer.Option("--traffic", help="Replay traffic.")] = Path(
+        "data/processed/traffic.jsonl"
+    ),
+    routing_path: Annotated[Path, typer.Option("--routing", help="Labelled routing set.")] = Path(
+        "data/processed/routing.jsonl"
+    ),
+    router: Annotated[
+        list[str] | None,
+        typer.Option(help="name=model.json, repeatable; thresholds from its validation split."),
+    ] = None,
+    deployed: Annotated[
+        Path | None, typer.Option(help="Router config whose point is circled on the plot.")
+    ] = Path("configs/router.yaml"),
+    points: Annotated[int, typer.Option(help="Thresholds per router.")] = 11,
+    out_dir: Annotated[Path, typer.Option(help="curve.csv and curve.md go here.")] = Path(
+        "runs/curve"
+    ),
+    svg_out: Annotated[Path, typer.Option("--svg", help="Plot file.")] = Path(
+        "docs/images/cost_quality.svg"
+    ),
+) -> None:
+    """Replay TRAFFIC at several router thresholds (no cache): the cost-quality curve."""
+    from aigateway import curve as c
+    from aigateway.data import load_jsonl
+
+    routers = dict(item.split("=", 1) for item in (router or []))
+    if not routers:
+        raise typer.BadParameter("pass at least one --router name=path")
+    traffic = load_jsonl(traffic_path)
+    rows = c.build_curve(traffic, load_jsonl(routing_path), routers, points=points)
+    chosen = None
+    if deployed is not None:
+        p = c._point(str(deployed), traffic, {})
+        strong = rows[0]
+        chosen = {
+            "cost_vs_strong": p["cost_usd"] / strong["cost_usd"],
+            "quality_vs_strong": p["quality"] / strong["quality"],
+            "label": f"deployed ({deployed.stem})",
+        }
+    c.write_csv(rows, out_dir / "curve.csv")
+    text = c.markdown(rows)
+    if chosen is not None:
+        text += (
+            f"\nDeployed {deployed}: cost {chosen['cost_vs_strong']:.1%} of always-strong, "
+            f"quality {chosen['quality_vs_strong']:.1%} of always-strong.\n"
+        )
+    (out_dir / "curve.md").write_text(text)
+    svg_out.parent.mkdir(parents=True, exist_ok=True)
+    title = f"Router cost-quality on {len(traffic)} replayed requests (no cache)"
+    svg_out.write_text(c.svg(rows, title, chosen))
+    typer.echo(text, nl=False)
+    typer.echo(f"wrote {out_dir / 'curve.csv'}, {out_dir / 'curve.md'}, {svg_out}")
