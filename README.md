@@ -127,7 +127,7 @@ make test
 ```
 
 ```text
-37 passed in 4.03s
+38 passed in 2.60s
 ```
 
 Run the whole pipeline on the 64 committed sample questions, offline, in a few seconds:
@@ -140,7 +140,7 @@ make eval-smoke
 | config | answered | limited (402/429) | cost | cost vs first | quality proxy | cache hits | sent to strong | overhead p95 ms |
 |---|---|---|---|---|---|---|---|---|
 | strong_only | 400/400 | 0 | $0.041598 | +0.0% | 91.0% | 0 (0 false) | 100.0% | 0.06 |
-| smoke | 400/400 | 0 | $0.005296 | -87.3% | 58.2% | 303 (0 false) | 46.4% | 1.13 |
+| smoke | 400/400 | 0 | $0.005296 | -87.3% | 58.2% | 303 (0 false) | 46.4% | 1.21 |
 ```
 
 That is a smoke test of the mechanics on 39 training questions, not a result.
