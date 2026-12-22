@@ -4,7 +4,7 @@ unexport PYTHONPATH
 RUN := uv run --no-sync
 PORT ?= 18080
 
-.PHONY: setup hooks test lint format serve stages clean
+.PHONY: setup hooks test lint format serve stages clean data
 
 setup:            ## project + gatewaykit (pinned tag) + dev tools
 	uv sync --frozen
@@ -31,3 +31,7 @@ stages:
 
 clean:            ## remove run outputs and processed data
 	rm -rf runs data/processed
+
+data:             ## fetch the MMLU + GSM8K slice (network) and normalize it
+	$(RUN) aigateway fetch
+	$(RUN) aigateway questions
