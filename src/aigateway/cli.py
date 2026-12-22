@@ -74,3 +74,34 @@ def label(
             f"{s['strong_accuracy']:.1%} | {s['needs_strong_share']:.1%} |"
         )
     typer.echo(f"wrote {out} ({len(rows)} router-split questions)")
+
+
+@app.command()
+def threshold(
+    routing_path: Annotated[Path, typer.Option("--routing", help="Labelled routing set.")] = Path(
+        "data/processed/routing.jsonl"
+    ),
+    model: Annotated[Path, typer.Option(help="Model from `gatewaykit router train`.")] = Path(
+        "runs/router/classifier.json"
+    ),
+    target: Annotated[float, typer.Option(help="Quality to keep, as a share of strong.")] = 0.97,
+) -> None:
+    """Print the validation cost-quality curve and the threshold that meets TARGET."""
+    from gatewaykit.classifier import LogisticModel
+
+    from aigateway.data import load_jsonl
+    from aigateway.thresholds import pick_threshold, validation_curve
+
+    curve = validation_curve(LogisticModel.load(model), load_jsonl(routing_path))
+    typer.echo("| threshold | sent to strong | quality | vs always-strong |")
+    typer.echo("|---|---|---|---|")
+    for p in curve:
+        typer.echo(
+            f"| {p['threshold']:.4f} | {p['strong_share']:.1%} | {p['quality']:.1%} | "
+            f"{p['quality_vs_strong']:.1%} |"
+        )
+    best = pick_threshold(curve, target)
+    typer.echo(
+        f"threshold {best['threshold']:.4f}: {best['strong_share']:.1%} to strong, "
+        f"{best['quality_vs_strong']:.1%} of always-strong quality (target {target:.0%})"
+    )

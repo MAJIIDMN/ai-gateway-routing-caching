@@ -1,0 +1,9 @@
+extends: base.yaml
+name: router_cache
+description: The classifier router of router.yaml plus the exact and semantic cache of base.yaml.
+router:
+  impl: classifier
+  path: runs/router/classifier.json
+  cheap: small
+  strong: large
+  threshold: 0.3237

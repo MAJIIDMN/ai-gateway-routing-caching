@@ -1,0 +1,5 @@
+extends: base.yaml
+name: cheap_only
+description: Every request goes to the cheap model; no cache.
+router: {impl: static, model: small}
+cache: {exact: false, semantic: null}

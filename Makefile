@@ -2,9 +2,11 @@
 unexport PYTHONPATH
 # --no-sync: keep what `make setup` installed.
 RUN := uv run --no-sync
+ROUTING ?= data/processed/routing.jsonl
+ROUTER_OPTS ?= --label-field needs_strong --positive true --epochs 1000 --learning-rate 1.0 --l2 0.01
 PORT ?= 18080
 
-.PHONY: setup hooks test lint format serve stages clean data label
+.PHONY: setup hooks test lint format serve stages clean data label router threshold
 
 setup:            ## project + gatewaykit (pinned tag) + dev tools
 	uv sync --frozen
@@ -38,3 +40,10 @@ data:             ## fetch the MMLU + GSM8K slice (network) and normalize it
 
 label:            ## grade cheap vs strong answers on the router split -> data/processed/routing.jsonl
 	$(RUN) aigateway label
+
+router:           ## train the classifier router on the judge labels, score it on held-out groups
+	$(RUN) gatewaykit router train $(ROUTING) $(ROUTER_OPTS)
+	$(RUN) gatewaykit router eval $(ROUTING)
+
+threshold:        ## validation cost-quality curve of the router and the threshold for 97% quality
+	$(RUN) aigateway threshold --routing $(ROUTING)
