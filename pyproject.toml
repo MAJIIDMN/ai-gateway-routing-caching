@@ -42,3 +42,7 @@ ignore = ["E501", "B008"]
 testpaths = ["tests"]
 addopts = "-q"
 filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+
+[tool.uv.sources]
+# Same tag as the direct reference in `dependencies`; bump both together.
+gatewaykit = { git = "ssh://git@github.com/MAJIIDMN/gatewaykit.git", tag = "v0.1.3" }

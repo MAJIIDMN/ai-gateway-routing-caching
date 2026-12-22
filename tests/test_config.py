@@ -40,3 +40,14 @@ def test_configs_that_use_the_trained_router_share_one_threshold():
 
     paths = ["configs/router.yaml", "configs/router_cache.yaml", "configs/real.yaml"]
     assert len({threshold(p) for p in paths}) == 1, "copy the `make threshold` value to all three"
+
+
+def test_gatewaykit_pin_matches_in_dependencies_and_uv_sources():
+    import re
+    import tomllib
+    from pathlib import Path
+
+    project = tomllib.loads(Path("pyproject.toml").read_text())
+    [dep] = [d for d in project["project"]["dependencies"] if d.startswith("gatewaykit")]
+    direct_tag = re.search(r"@(v[\d.]+)$", dep).group(1)
+    assert project["tool"]["uv"]["sources"]["gatewaykit"]["tag"] == direct_tag
