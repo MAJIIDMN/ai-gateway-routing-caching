@@ -22,7 +22,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "gatewaykit", git = "ssh://git@github.com/MAJIIDMN/gatewaykit.git?rev=v0.1.0" }]
+requires-dist = [{ name = "gatewaykit", git = "ssh://git@github.com/MAJIIDMN/gatewaykit.git?rev=v0.1.1" }]
 
 [package.metadata.requires-dev]
 dev = [
@@ -136,8 +136,8 @@ wheels = [
 
 [[package]]
 name = "gatewaykit"
-version = "0.1.0"
-source = { git = "ssh://git@github.com/MAJIIDMN/gatewaykit.git?rev=v0.1.0#6b6c7d132ddafcd361e485cee1d56c5d9892f322" }
+version = "0.1.1"
+source = { git = "ssh://git@github.com/MAJIIDMN/gatewaykit.git?rev=v0.1.1#a40677494d7a274adb49e82e81b8b0603c95609f" }
 dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
