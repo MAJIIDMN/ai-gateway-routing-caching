@@ -84,3 +84,12 @@ def test_committed_sample_has_both_sources_difficulties_and_splits():
     assert {q["difficulty"] for q in sample} == {"easy", "hard"}
     assert {q["split"] for q in sample} == {"router", "replay"}
     assert len({q["id"] for q in sample}) == len(sample)
+
+
+def test_router_split_still_leaves_test_lines_for_the_router_trainer():
+    from gatewaykit.classifier import split_by_group
+
+    ids = [{"id": f"q{i}"} for i in range(1000)]
+    router = [q for q in ids if data.assign_split(q["id"], seed=0, replay_share=0.4) == "router"]
+    train, test = split_by_group(router, test_share=0.3, seed=0)
+    assert 0.25 < len(test) / len(router) < 0.35

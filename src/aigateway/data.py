@@ -124,8 +124,11 @@ def normalize_gsm8k(row: dict[str, Any], idx: int) -> dict[str, Any]:
 
 
 def assign_split(question_id: str, seed: int, replay_share: float) -> str:
-    """`replay` questions are never used to train the router; the split is a stable hash."""
-    digest = hashlib.sha256(f"{seed}\x1f{question_id}".encode()).digest()
+    """`replay` questions are never used to train the router; the split is a stable hash.
+
+    The salt keeps it independent of gatewaykit's own train/test hash over the same ids.
+    """
+    digest = hashlib.sha256(f"aigateway-replay\x1f{seed}\x1f{question_id}".encode()).digest()
     u = int.from_bytes(digest[:8], "big") / 2**64
     return "replay" if u < replay_share else "router"
 
