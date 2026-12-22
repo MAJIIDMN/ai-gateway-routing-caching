@@ -8,7 +8,7 @@ STRATEGIES := -c configs/strong_only.yaml -c configs/cheap_only.yaml -c configs/
 ROUTER_OPTS ?= --label-field needs_strong --positive true --epochs 1000 --learning-rate 1.0 --l2 0.01
 PORT ?= 18080
 
-.PHONY: setup hooks test lint format serve stages clean data label router threshold traffic eval limits eval-smoke curve
+.PHONY: setup hooks test lint format serve stages clean data label router threshold traffic eval limits eval-smoke curve chaos
 
 setup:            ## project + gatewaykit (pinned tag) + dev tools
 	uv sync --frozen
@@ -68,3 +68,7 @@ eval-smoke:       ## offline pipeline on the committed 64-question sample (CI): 
 curve:            ## router cost-quality curve on TRAFFIC (judge-label and difficulty-label routers) + SVG
 	$(RUN) gatewaykit router train $(ROUTING) --label-field difficulty --positive hard --epochs 1000 --learning-rate 1.0 --l2 0.01 --out runs/router/difficulty.json
 	$(RUN) aigateway curve --router "judge labels=runs/router/classifier.json" --router "difficulty labels=runs/router/difficulty.json"
+
+chaos:            ## replay TRAFFIC through router + cache with the cheap, then the strong provider down
+	$(RUN) gatewaykit chaos $(TRAFFIC) -c configs/router_cache.yaml --down cheap --out-dir runs/chaos/cheap
+	$(RUN) gatewaykit chaos $(TRAFFIC) -c configs/router_cache.yaml --down strong --out-dir runs/chaos/strong
